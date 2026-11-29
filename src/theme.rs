@@ -10,8 +10,8 @@
 use nami::{Signal, SignalExt as _};
 use waterui_core::{Environment, resolve::Resolvable};
 use waterui_graphics::color::{
-    BorderColor, ForegroundColor, MutedForegroundColor, SurfaceColor, SurfaceVariantColor,
     WorkingColor,
+    token::{Border, Foreground, MutedForeground, Surface, SurfaceVariant},
 };
 
 /// The colours one diagram is drawn with.
@@ -39,12 +39,12 @@ impl Resolvable for DiagramPalette {
     type Resolved = Palette;
 
     fn resolve(&self, env: &Environment) -> impl Signal<Output = Self::Resolved> {
-        SurfaceColor
+        Surface
             .resolve(env)
-            .zip(&BorderColor.resolve(env))
-            .zip(&MutedForegroundColor.resolve(env))
-            .zip(&SurfaceVariantColor.resolve(env))
-            .zip(&ForegroundColor.resolve(env))
+            .zip(&Border.resolve(env))
+            .zip(&MutedForeground.resolve(env))
+            .zip(&SurfaceVariant.resolve(env))
+            .zip(&Foreground.resolve(env))
             .map(
                 |((((surface, border), muted), surface_variant), foreground)| Palette {
                     node_fill: surface,

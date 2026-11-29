@@ -12,7 +12,10 @@ use waterui_core::layout::{
     SubviewPlacement, UnitPoint,
 };
 use waterui_core::{Environment, View};
-use waterui_graphics::color::{Color, ForegroundColor, MutedForegroundColor};
+use waterui_graphics::color::{
+    Color,
+    token::{Foreground, MutedForeground},
+};
 use waterui_text::text;
 
 use crate::layout::{Emphasis, Label};
@@ -103,9 +106,11 @@ impl View for LabelView {
         let style = crate::measure::label_style(self.font_size);
         let colour = match self.label.emphasis {
             // Secondary text, such as a fragment's guard condition.
-            Emphasis::Muted => Color::new(MutedForegroundColor),
-            Emphasis::Normal | Emphasis::Title => Color::new(ForegroundColor),
+            Emphasis::Muted => Color::new(MutedForeground),
+            Emphasis::Normal | Emphasis::Title => Color::new(Foreground),
         };
-        text(self.label.text).size(style.font_size).color(colour)
+        text(self.label.text)
+            .font_size(style.font_size)
+            .color(colour)
     }
 }

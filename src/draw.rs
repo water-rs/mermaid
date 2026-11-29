@@ -21,7 +21,7 @@ use alloc::vec::Vec;
 
 use nami::{Computed, SignalExt as _};
 use waterui_core::layout::{Point, Rect};
-use waterui_graphics::canvas::{Circle, Cx, Line, Path, PathBuilder, StrokeStyle};
+use waterui_graphics::canvas::{Angle, Circle, Cx, Line, Path, PathBuilder, StrokeStyle};
 use waterui_graphics::color::WorkingColor;
 
 use crate::layout::{DiagramLayout, Edge, EdgeMarker, EdgeStroke};
@@ -253,7 +253,12 @@ fn fillet(path: PathBuilder, from: Point, corner: Point, to: Point) -> PathBuild
     } else if sweep < -core::f32::consts::PI {
         sweep += core::f32::consts::TAU;
     }
-    path.arc(centre, (radius, radius), begin, sweep)
+    path.arc(
+        centre,
+        (radius, radius),
+        Angle::radians(begin),
+        Angle::radians(sweep),
+    )
 }
 
 /// The vector from `from` to `to`.

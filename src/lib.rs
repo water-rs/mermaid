@@ -46,6 +46,7 @@ use alloc::format;
 use alloc::vec::Vec;
 
 use nami::SignalExt as _;
+use waterui_core::dynamic::watch;
 use waterui_core::layout::{
     Layout, LayoutError, PlacementInput, Point, ProposalSize, Rect, Size, StretchAxis, SubView,
     SubviewPlacement, UnitPoint,
@@ -128,7 +129,7 @@ impl Hook for MermaidFences {
         match config.info().map(AsRef::<str>::as_ref) {
             // `mmd` is Mermaid's own file extension, and the tag editors emit for a
             // Mermaid block alongside the spelled-out one.
-            Some("mermaid" | "mmd") => Ok(Mermaid::new(config.content().clone())),
+            Some("mermaid" | "mmd") => Ok(watch(config.content().clone(), Mermaid::new)),
             _ => Err(config),
         }
     }
