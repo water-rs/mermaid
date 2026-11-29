@@ -11,7 +11,7 @@ use alloc::vec;
 use alloc::vec::Vec;
 
 use waterui_core::layout::{Point, Rect, Size};
-use waterui_graphics::canvas::Path;
+use waterui_graphics::canvas::{Angle, Path};
 
 use crate::layout::NodeShape;
 
@@ -369,7 +369,7 @@ fn polygon(points: &[Point]) -> Path {
 fn circle(centre: Point, radius: f32) -> Path {
     Path::builder()
         .move_to(Point::new(centre.x + radius, centre.y))
-        .arc(centre, (radius, radius), 0.0, core::f32::consts::TAU)
+        .arc(centre, (radius, radius), Angle::ZERO, Angle::FULL)
         .close()
         .build()
 }

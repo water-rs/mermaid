@@ -43,17 +43,17 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       # The test graph pulls `waterui-testing`, which builds the backend stack
       # (winit, wayland, gtk), and the tests mount wgpu devices — on a headless
-      # runner that is llvmpipe/lavapipe, which is what mesa-vulkan-drivers and
-      # libvulkan1 provide. `fonts-noto-core`/`fonts-noto-cjk` are the faces the
-      # monorepo CI installs for this suite: a diagram's labels are measured
-      # through the shared font collection against real fonts, so a runner
-      # without them has no faces and the layout tests fail for want of a face
-      # rather than for want of a fix.
-      - name: Install Linux dependencies
+      # runner that is llvmpipe/lavapipe, provisioned via `setup-linux-deps`
+      # with `gpu: "true"`. `runtime-fonts: "true"` provisions Noto + CJK
+      # fallback faces so diagram labels measure against real fonts through
+      # fontconfig.
+      - name: Setup Linux dependencies
         if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y nasm libasound2-dev libva-dev libfontconfig1-dev libgbm-dev libxcb1-dev libglib2.0-dev libpango1.0-dev libgdk-pixbuf-2.0-dev libgtk-4-dev libpipewire-0.3-dev libudev-dev libegl-dev libwayland-dev libxkbcommon-dev mesa-vulkan-drivers libvulkan1 fonts-noto-core fonts-noto-cjk
+        uses: water-rs/.github/.github/actions/setup-linux-deps@main
+        with:
+          profile: desktop
+          gpu: "true"
+          runtime-fonts: "true"
       # shaderloom compiles the WGSL waterui-graphics ships to DXIL on
       # Windows; the runner image does not ship dxc.
       - name: Install DirectX Shader Compiler
@@ -106,10 +106,12 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy, rustfmt
-      - name: Install Linux dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y nasm libasound2-dev libva-dev libfontconfig1-dev libgbm-dev libxcb1-dev libglib2.0-dev libpango1.0-dev libgdk-pixbuf-2.0-dev libgtk-4-dev libpipewire-0.3-dev libudev-dev libegl-dev libwayland-dev libxkbcommon-dev mesa-vulkan-drivers libvulkan1 fonts-noto-core fonts-noto-cjk
+      - name: Setup Linux dependencies
+        uses: water-rs/.github/.github/actions/setup-linux-deps@main
+        with:
+          profile: desktop
+          gpu: "true"
+          runtime-fonts: "true"
       - uses: Swatinem/rust-cache@v2
       - run: cargo fmt --all -- --check
       - run: cargo clippy --workspace --all-targets --all-features -- -D warnings
@@ -143,10 +145,12 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           toolchain: ${{ steps.msrv.outputs.version }}
-      - name: Install Linux dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y nasm libasound2-dev libva-dev libfontconfig1-dev libgbm-dev libxcb1-dev libglib2.0-dev libpango1.0-dev libgdk-pixbuf-2.0-dev libgtk-4-dev libpipewire-0.3-dev libudev-dev libegl-dev libwayland-dev libxkbcommon-dev mesa-vulkan-drivers libvulkan1 fonts-noto-core fonts-noto-cjk
+      - name: Setup Linux dependencies
+        uses: water-rs/.github/.github/actions/setup-linux-deps@main
+        with:
+          profile: desktop
+          gpu: "true"
+          runtime-fonts: "true"
       - uses: Swatinem/rust-cache@v2
       # Proof in the log that the floor is what compiled, so a later change to
       # the pin or the action cannot quietly make this a second stable run.
