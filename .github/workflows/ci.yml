@@ -2,6 +2,7 @@ name: CI
 
 permissions:
   contents: read
+  actions: read
 
 on:
   push:
@@ -92,6 +93,14 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: uv run "${{ steps.test-fonts.outputs.script }}"
       - uses: taiki-e/install-action@nextest
+      - name: Build Windows tests before staging WARP
+        if: runner.os == 'Windows'
+        run: cargo nextest run --workspace --all-targets --all-features --no-run
+      - name: Install current WARP
+        if: runner.os == 'Windows'
+        uses: water-rs/waterui/.github/actions/install-warp@main
+        with:
+          profile-dirs: target/debug
       - run: cargo nextest run --workspace --all-targets --all-features
       # nextest-style `--all-targets` does not run doctests; the lib's doctest
       # examples are part of this crate's contract.
