@@ -48,14 +48,9 @@ use waterui_mermaid::MermaidFences;
 scroll(include_markdown!("example.md").padding()).hooks(MermaidFences)
 ```
 
-`examples/markdown` mounts a full document this way and captures it to a PNG:
-
-```text
-cargo run --example markdown
-```
-
-The PNG lands at `markdown/document/rendered.png` under
-`WATERUI_TEST_ARTIFACTS_DIR`, or the system temp dir when that is unset.
+`examples/mermaid` provides `#[preview]` entries for the flowchart, sequence
+diagram, and Markdown fence gallery, rendered through `water preview` and the
+shared CI visual gallery workflow.
 
 ## Consuming the crate
 
@@ -77,10 +72,10 @@ cargo test --workspace --all-targets --all-features   # unit and end-to-end test
 cargo test --workspace --doc --all-features           # doctests
 ```
 
-The end-to-end tests mount an offscreen host and assert on the accessibility
-tree — a diagram's labels are real views, so that is where they are found.
-The export tests write PNGs under `WATERUI_TEST_ARTIFACTS_DIR` for visual
-review.
+The end-to-end tests mount an offscreen host, verify non-blank renders, and
+assert on the accessibility tree — a diagram's labels are real views, so that
+is where they are found. Visual snapshots are produced from `examples/mermaid`
+by the CI visual gallery job.
 
 ## License
 

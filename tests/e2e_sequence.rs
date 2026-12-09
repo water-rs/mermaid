@@ -164,15 +164,14 @@ fn fragments_are_stacked_in_source_order() {
     );
 }
 
-/// Exports the diagrams as PNGs for visual review. The assertions above cover
-/// the semantics; only a picture covers whether the lifelines are dashed, the
-/// actor is a stick figure and the fragment frames enclose what they should.
+/// Renders both sequence diagrams offscreen and verifies non-blank output.
 #[core::prelude::v1::test]
-fn export_sequence_images_for_visual_review() {
-    for (case, source) in [("conversation", CONVERSATION), ("fragments", FRAGMENTS)] {
+fn sequence_diagrams_render_non_blank_offscreen() {
+    for source in [CONVERSATION, FRAGMENTS] {
         let mut app = app(source);
-        let captured = app.capture_snapshot("mermaid", case, "rendered");
-        assert!(captured.path().is_file());
-        println!("{}: {}", case, captured.path().display());
+        let snapshot = app.snapshot();
+        assert_eq!(snapshot.width(), 900);
+        assert_eq!(snapshot.height(), 700);
+        assert!(!snapshot.analyze_blank().is_blank());
     }
 }
