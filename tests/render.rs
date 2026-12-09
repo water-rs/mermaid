@@ -1,12 +1,9 @@
-//! Rendered diagrams, rasterized through the offscreen Hydrolysis renderer and
-//! written out to be looked at.
+//! Rendered diagrams, rasterized through the offscreen Hydrolysis renderer.
 //!
 //! What the geometry has to *be* is asserted in the library's own unit tests;
-//! these frames are how the drawing is judged by eye: every node shape, every
-//! edge style and marker, subgraphs, and a sequence diagram's lifelines and
-//! fragments.
-
-use std::path::PathBuf;
+//! these tests verify that every node shape, every edge style and marker,
+//! subgraphs, and a sequence diagram's lifelines and fragments render to a
+//! non-blank frame. Visual inspection lives in `examples/mermaid`.
 
 use hydrolysis_m3::Material3;
 use waterui_mermaid::mermaid;
@@ -65,33 +62,28 @@ sequenceDiagram
     end
 ";
 
-fn output(file: &str) -> PathBuf {
-    let directory = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("mermaid");
-    std::fs::create_dir_all(&directory).expect("output directory must be creatable");
-    directory.join(file)
-}
-
-fn render(name: &str, source: &'static str, width: u32, height: u32) {
+fn render(source: &'static str, width: u32, height: u32) {
     let mut app = ui()
         .viewport(width, height)
         .theme(Material3::defaults())
         .mount_offscreen(move || mermaid(source));
-    app.snapshot()
-        .save_png(output(&format!("{name}.png")))
-        .expect("the png must be writable");
+    let snapshot = app.snapshot();
+    assert_eq!(snapshot.width(), width);
+    assert_eq!(snapshot.height(), height);
+    assert!(!snapshot.analyze_blank().is_blank());
 }
 
 #[core::prelude::v1::test]
 fn every_node_shape_and_edge_style_renders() {
-    render("shapes", SHAPES, 1400, 700);
+    render(SHAPES, 1400, 700);
 }
 
 #[core::prelude::v1::test]
 fn subgraphs_render() {
-    render("subgraphs", SUBGRAPHS, 700, 700);
+    render(SUBGRAPHS, 700, 700);
 }
 
 #[core::prelude::v1::test]
 fn a_sequence_diagram_renders() {
-    render("sequence", SEQUENCE, 800, 700);
+    render(SEQUENCE, 800, 700);
 }

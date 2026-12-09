@@ -153,20 +153,17 @@ fn a_broken_diagram_reports_itself() {
     );
 }
 
-/// Exports the diagrams as PNGs so a person — or an agent with eyes — can look
-/// at them. The assertions above cover the semantics; only a picture covers
-/// whether the arrowheads point the right way and the diamond is a diamond.
-///
-/// Run with `--no-capture` to see where the files landed.
+/// Renders both flowcharts offscreen and verifies non-blank output.
 #[core::prelude::v1::test]
-fn export_flowchart_images_for_visual_review() {
-    for (case, source) in [("decision", DECISION), ("subgraphs", SUBGRAPHS)] {
+fn flowcharts_render_non_blank_offscreen() {
+    for source in [DECISION, SUBGRAPHS] {
         let mut app = test_ui()
             .viewport(800, 600)
             .theme(Material3::defaults())
             .mount_offscreen(move || mermaid(source));
-        let captured = app.capture_snapshot("mermaid", case, "rendered");
-        assert!(captured.path().is_file());
-        println!("{}: {}", case, captured.path().display());
+        let snapshot = app.snapshot();
+        assert_eq!(snapshot.width(), 800);
+        assert_eq!(snapshot.height(), 600);
+        assert!(!snapshot.analyze_blank().is_blank());
     }
 }

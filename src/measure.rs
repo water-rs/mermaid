@@ -4,26 +4,24 @@
 //! from a [`TextMeasurer`], and ships built-in profiles that approximate a
 //! browser's metrics. Those profiles are the right default for a headless SVG
 //! writer, which has no font stack to ask. We do have one — the labels in a
-//! rendered diagram are `WaterUI` text views shaped by `parley` — so leaving the
-//! built-in profile installed would size boxes from one set of metrics and paint
-//! glyphs with another, and the text would not fit the box that was reserved
-//! for it.
+//! rendered diagram are `WaterUI` text views shaped through the host's
+//! [`FontCollection`] — so leaving the built-in profile installed would size
+//! boxes from one set of metrics and paint glyphs with another, and the text
+//! would not fit the box that was reserved for it.
 //!
-//! So the measurer here is the same `parley` engine, reading the same faces the
-//! rest of the application shapes with: the one [`FontCollection`] the host
-//! installed, borrowed for the duration of a measurement and never copied.
+//! So the measurer here shapes through the very same [`FontCollection`] the
+//! host installed for the rest of the application, borrowed for the duration
+//! of a measurement and never copied.
 
 use alloc::sync::Arc;
-use core::cell::RefCell;
 
 use merman_render::environment::{
     MeasurementProfileId, TextMeasurementPolicy, TextMeasurementProfile,
     TextMeasurementProfileIdentity,
 };
 use merman_render::text::{TextMeasurer, TextMetrics, TextStyle};
-use parley::{Alignment, AlignmentOptions, FontStyle, FontWeight, LayoutContext, StyleProperty};
-use waterui_core::MainThreadBound;
-use waterui_text::FontCollection;
+use waterui_signal::MainThreadBound;
+use waterui_text::{FontCollection, FontSlant, ShapeRequest};
 
 /// The identity `merman-render` records against measurements taken here.
 ///
@@ -46,27 +44,14 @@ const PROFILE: &str = "waterui-parley";
 /// access that it is still on the thread it was built on. It takes no lock,
 /// because there is no second thread to exclude.
 struct Measurer {
-    shaping: MainThreadBound<Shaping>,
-}
-
-/// The collection a measurement shapes against, and the layout arena it reuses.
-///
-/// The collection is borrowed, not owned: it is the one the host installed and
-/// every other component reads, so a diagram's boxes are measured from the very
-/// faces its labels will be painted with.
-struct Shaping {
-    fonts: FontCollection,
-    layout: RefCell<LayoutContext<[u8; 4]>>,
+    fonts: MainThreadBound<FontCollection>,
 }
 
 impl Measurer {
     /// Measures against `fonts`, binding the measurer to the calling thread.
     fn new(fonts: FontCollection) -> Self {
         Self {
-            shaping: MainThreadBound::new(Shaping {
-                fonts,
-                layout: RefCell::new(LayoutContext::new()),
-            }),
+            fonts: MainThreadBound::new(fonts),
         }
     }
 }
@@ -87,65 +72,56 @@ impl TextMeasurer for Measurer {
             };
         }
 
-        // Shaping is the only part that needs the collection and the arena.
-        // `Layout` is owned once it is built, so line breaking and measurement
-        // happen after both borrows have ended.
-        let shaping = &*self.shaping;
-        let mut built = shaping.fonts.with_parley(|fonts| {
-            let mut layout = shaping.layout.borrow_mut();
-            let mut builder = layout.ranged_builder(fonts, text, 1.0, true);
-            builder.push_default(StyleProperty::FontSize(f32::from_f64_lossless(
-                style.font_size,
-            )));
-            // `style.font_family` is Mermaid's own CSS stack — `"trebuchet ms",
-            // verdana, arial, sans-serif` by default — and it is deliberately
-            // not pushed. A diagram's labels are painted in the application's
-            // font, the way its colours come from theme tokens rather than
-            // Mermaid's CSS themes, so measuring against a family nothing will
-            // paint with is what makes a box too small for its own text.
-            if let Some(weight) = style.font_weight.as_deref() {
-                builder.push_default(StyleProperty::FontWeight(parse_weight(weight)));
-            }
-            if let Some(font_style) = style.font_style.as_deref() {
-                builder.push_default(StyleProperty::FontStyle(parse_style(font_style)));
-            }
+        let mut request = ShapeRequest::new(text, f32::from_f64_lossless(style.font_size));
+        if let Some(weight) = style.font_weight.as_deref() {
+            request = request.weight(parse_weight(weight));
+        }
+        if let Some(font_style) = style.font_style.as_deref() {
+            request = request.slant(parse_style(font_style));
+        }
 
-            builder.build(text)
-        });
-        built.break_all_lines(None);
-        built.align(Alignment::Start, AlignmentOptions::default());
+        // `style.font_family` is Mermaid's own CSS stack — `"trebuchet ms",
+        // verdana, arial, sans-serif` by default — and it is deliberately not
+        // pushed. A diagram's labels are painted in the application's font, the
+        // way its colours come from theme tokens rather than Mermaid's CSS
+        // themes, so measuring against a family nothing will paint with is what
+        // makes a box too small for its own text.
+        let shaped = self.fonts.shape_request(&request);
+        let width = shaped
+            .line_metrics()
+            .iter()
+            .map(|line| line.advance)
+            .fold(shaped.width(), f32::max);
 
         TextMetrics {
-            width: f64::from(built.full_width()),
-            height: f64::from(built.height()),
-            line_count: built.len().max(1),
+            width: f64::from(width),
+            height: f64::from(shaped.height()),
+            line_count: shaped.line_metrics().len().max(1),
         }
     }
 }
 
 /// Parses a CSS font weight the way Mermaid's style strings spell it.
 ///
-/// An unrecognised spelling is `normal`, matching CSS: a weight is a
+/// An unrecognised spelling is `400.0` (normal), matching CSS: a weight is a
 /// presentation hint, and refusing to draw a diagram because a stylesheet said
 /// `font-weight: bolder` would be the wrong trade.
-fn parse_weight(weight: &str) -> FontWeight {
+fn parse_weight(weight: &str) -> f32 {
     match weight.trim() {
-        "bold" => FontWeight::BOLD,
-        "lighter" => FontWeight::LIGHT,
-        "bolder" => FontWeight::EXTRA_BOLD,
-        numeric => numeric
-            .parse::<f32>()
-            .map_or(FontWeight::NORMAL, FontWeight::new),
+        "bold" => 700.0,
+        "lighter" => 300.0,
+        "bolder" => 800.0,
+        numeric => numeric.parse::<f32>().unwrap_or(400.0),
     }
 }
 
 /// Parses a CSS font style, defaulting to upright for the same reason as
 /// [`parse_weight`].
-fn parse_style(style: &str) -> FontStyle {
+fn parse_style(style: &str) -> FontSlant {
     match style.trim() {
-        "italic" => FontStyle::Italic,
-        "oblique" => FontStyle::Oblique(None),
-        _ => FontStyle::Normal,
+        "italic" => FontSlant::Italic,
+        "oblique" => FontSlant::Oblique(None),
+        _ => FontSlant::Normal,
     }
 }
 
